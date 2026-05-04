@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Baby Maze Adventure</title>
+  <style>
+    :root{
+      --pink:#ff8fbc;
+      --pink2:#ffd4e5;
+      --cream:#fff4d6;
+      --purple:#b995ff;
+      --brown:#7a4a28;
+      --choco:#6b3b22;
+      --card:rgba(255,255,255,.72);
+      --text:#4a2b35;
+      --shadow:0 16px 40px rgba(102,45,85,.22);
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+    html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#ffe8f1;color:var(--text)}
+    body{
+      background:
+        radial-gradient(circle at 20% 15%, #fff8c9 0 12%, transparent 30%),
+        radial-gradient(circle at 80% 10%, #e6ddff 0 10%, transparent 28%),
+        linear-gradient(145deg,#ffe1ed,#fff5d9 52%,#e9ddff);
+    }
+    button{font:inherit;border:0;cursor:pointer}
+    .app{height:100dvh;display:flex;flex-direction:column;padding:10px;gap:8px;max-width:520px;margin:0 auto;position:relative}
+    .hud{
+      display:none;align-items:center;justify-content:space-between;gap:6px;
+      background:var(--card);border:1px solid rgba(255,255,255,.85);backdrop-filter:blur(12px);
+      box-shadow:var(--shadow);border-radius:20px;padding:8px;z-index:3
+    }
+    .hud.show{display:flex}
+    .pill{background:white;border-radius:999px;padding:7px 9px;font-weight:800;font-size:12px;white-space:nowrap;box-shadow:0 6px 14px rgba(100,60,80,.09)}
+    .hudBtn{border-radius:14px;padding:7px 10px;background:#fff;color:#6a3d4b;font-weight:900;box-shadow:0 6px 14px rgba(100,60,80,.09)}
+    .canvasWrap{flex:1;min-height:0;position:relative;border-radius:26px;overflow:hidden;background:rgba(255,255,255,.55);box-shadow:var(--shadow);border:2px solid rgba(255,255,255,.75)}
+    canvas{width:100%;height:100%;display:block;touch-action:none}
+    .hint{
+      position:absolute;left:50%;bottom:10px;transform:translateX(-50%);
+      background:rgba(255,255,255,.78);border-radius:999px;padding:8px 13px;
+      font-size:12px;font-weight:800;color:#6a3d4b;box-shadow:0 8px 22px rgba(80,40,80,.14);
+      pointer-events:none;transition:.25s
+    }
+    .toast{
+      position:absolute;left:50%;top:64px;transform:translateX(-50%) translateY(-8px);
+      background:rgba(74,43,53,.9);color:white;padding:10px 14px;border-radius:999px;
+      font-weight:900;font-size:13px;opacity:0;pointer-events:none;z-index:9;transition:.25s
+    }
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+    .screen{
+      position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;
+      background:linear-gradient(145deg,rgba(255,230,240,.82),rgba(255,250,226,.9),rgba(231,221,255,.86));
+      backdrop-filter:blur(8px);z-index:8
+    }
+    .panel{
+      width:min(430px,100%);background:rgba(255,255,255,.78);border:2px solid rgba(255,255,255,.88);
+      border-radius:30px;padding:20px;box-shadow:var(--shadow);text-align:center
+    }
+    h1{font-size:34px;line-height:1;margin:4px 0 8px;color:#7a3852}
+    h2{margin:0 0 12px;color:#7a3852}
+    .sub{font-size:14px;font-weight:700;color:#7c6270;margin:0 0 18px}
+    .bigBtn,.smallBtn{
+      width:100%;border-radius:20px;padding:14px 18px;margin:7px 0;
+      background:linear-gradient(135deg,#ff8fbc,#b995ff);color:white;font-weight:950;
+      box-shadow:0 10px 22px rgba(159,90,180,.25)
+    }
+    .smallBtn{width:auto;min-width:118px;padding:12px 14px;margin:5px}
+    .ghost{background:#fff;color:#6a3d4b}
+    .levels{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0}
+    .levelCard{
+      aspect-ratio:1;border-radius:18px;background:#fff;color:#7a3852;font-weight:950;
+      box-shadow:0 8px 18px rgba(80,40,80,.1);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px
+    }
+    .levelCard.locked{opacity:.38;filter:grayscale(1)}
+    .stars{font-size:11px;color:#ffb22e}
+    .footerControls{display:none;gap:8px}
+    .footerControls.show{display:flex}
+    .arrowPad{display:grid;grid-template-columns:42px 42px 42px;grid-template-rows:34px 34px;gap:4px;margin:auto}
+    .arrowPad button{background:rgba(255,255,255,.75);border-radius:12px;font-weight:900;color:#7a3852}
+    @media (max-height:650px){
+      .app{padding:6px}.hud{padding:5px}.pill{font-size:11px;padding:6px 7px}.hint{display:none}
+      h1{font-size:28px}.panel{padding:14px}
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div id="hud" class="hud">
+      <div class="pill" id="levelPill">L1</div>
+      <div class="pill" id="eggPill">🥚 0/0</div>
+      <div class="pill" id="chocoPill">🍫 0/0</div>
+      <div class="pill" id="heartPill">🎓 Learning</div>
+      <button class="hudBtn" id="pauseBtn">Ⅱ</button>
+      <button class="hudBtn" id="restartBtn">↻</button>
+      <button class="hudBtn" id="soundBtn">🔊</button>
+    </div>
+
+    <div class="canvasWrap">
+      <canvas id="game"></canvas>
+      <div id="hint" class="hint">Tap anywhere. Learn numbers by collecting sweets in order.</div>
+      <div id="toast" class="toast"></div>
+      <div id="screen" class="screen"></div>
+    </div>
+
+    <div id="footerControls" class="footerControls">
+      <div class="arrowPad">
+        <span></span><button data-dir="up">▲</button><span></span>
+        <button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+  const hud = document.getElementById("hud");
+  const screen = document.getElementById("screen");
+  const toastEl = document.getElementById("toast");
+  const levelPill = document.getElementById("levelPill");
+  const eggPill = document.getElementById("eggPill");
+  const chocoPill = document.getElementById("chocoPill");
+  const heartPill = document.getElementById("heartPill");
+  const soundBtn = document.getElementById("soundBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const footerControls = document.getElementById("footerControls");
+
+  const TILE = { PATH:0, WALL:1, START:2, DOOR:3, EGG:4, CHOCO:5, OB:6 };
+  const SAVE_KEY = "baby_maze_team_progress_v1";
+
+  const baseMaps = [
+    [
+      "1111111111",
+      "1200040001",
+      "1011111101",
+      "1000000101",
+      "1011100101",
+      "1050100001",
+      "1010111101",
+      "1000000301",
+      "1111111111",
+    ],
+    [
+      "11111111111",
+      "12000004001",
+      "10111110101",
+      "10050010101",
+      "11101010101",
+      "10001000101",
+      "10101111101",
+      "10100000031",
+      "11111111111",
+    ],
+    [
+      "111111111111",
+      "120000400001",
+      "101111111101",
+      "100005000101",
+      "111101110101",
+      "100100010001",
+      "101101011111",
+      "101000010401",
+      "101111010301",
+      "100000000001",
+      "111111111111",
+    ],
+    [
+      "111111111111",
+      "120004000001",
+      "101111101101",
+      "100000101501",
+      "111110100101",
+      "100010111101",
+      "101010000001",
+      "101011111101",
+      "105000040301",
+      "111111111111",
+    ],
+    [
+      "1111111111111",
+      "1200000400001",
+      "1011111111101",
+      "1000005000101",
+      "1111101110101",
+      "1000100010101",
+      "1010111010101",
+      "1010001010001",
+      "1011101011111",
+      "1000040000031",
+      "1111111111111",
+    ],
+    [
+      "1111111111111",
+      "1200000004001",
+      "1011111110101",
+      "1005000010101",
+      "1110111010101",
+      "1000101010001",
+      "1010101011111",
+      "1010100004001",
+      "1010111111101",
+      "1000005000031",
+      "1111111111111",
+    ],
+    [
+      "11111111111111",
+      "12000004000001",
+      "10111111111101",
+      "10000050000101",
+      "11111011110101",
+      "10001010010101",
+      "10101010010101",
+      "10101000010101",
+      "10101111110101",
+      "10000400000501",
+      "11111110111101",
+      "10000000000031",
+      "11111111111111",
+    ],
+    [
+      "11111111111111",
+      "12000000040001",
+      "10111111110101",
+      "10000400010101",
+      "11110111010101",
+      "10010101010101",
+      "10110101000101",
+      "10100001111101",
+      "10111100000501",
+      "10000101110101",
+      "11110100010031",
+      "10000000010001",
+      "11111111111111",
+    ],
+    [
+      "111111111111111",
+      "120000004000001",
+      "101111111111101",
+      "100500000000101",
+      "111011111110101",
+      "100010000010101",
+      "101110111010101",
+      "100000101010001",
+      "111110101011111",
+      "100010100000501",
+      "101010111111101",
+      "101000004000031",
+      "111111111111111",
+    ],
+    [
+      "111111111111111",
+      "120000400000001",
+      "101111111111101",
+      "100005000000101",
+      "111101111110101",
+      "100101000010101",
+      "101101011010101",
+      "101000011010001",
+      "101111111011111",
+      "100000000000501",
+      "111111011111101",
+      "100004010000031",
+      "111111111111111",
+    ],
+  ];
+
+  const state = {
+    mode: "menu",
+    levelIndex: 0,
+    map: [],
+    rows: 0,
+    cols: 0,
+    tile: 32,
+    ox: 0,
+    oy: 0,
+    timeStart: 0,
+    elapsed: 0,
+    hearts: 3,
+    sound: true,
+    highest: 1,
+    stars: {},
+    best: {},
+    eggsTotal: 0,
+    chocoTotal: 0,
+    routeOrder: [],
+    currentStep: 0,
+    eggs: 0,
+    choco: 0,
+    doorOpen: false,
+    moving: false,
+    path: [],
+    target: null,
+    history: [],
+    invincibleUntil: 0,
+    particles: [],
+    messageTimer: 0,
+    teamHappy: false,
+    drag: { active:false, vx:0, vy:0 },
+    player: { x:0, y:0, gx:0, gy:0, sx:0, sy:0, dir:1 },
+    companion: { x:0, y:0 },
+    basket: { items: [], pop: 0 },
+    obstacles: []
+  };
+
+  function parseMap(lines){
+    const map = [];
+    let start = null;
+    let door = null;
+    let eggs = 0, choco = 0;
+    for(let y=0;y<lines.length;y++){
+      map[y] = [];
+      for(let x=0;x<lines[y].length;x++){
+        const n = Number(lines[y][x]);
+        map[y][x] = n;
+        if(n === TILE.START) start = {x,y};
+        if(n === TILE.DOOR) door = {x,y};
+        if(n === TILE.EGG) eggs++;
+        if(n === TILE.CHOCO) choco++;
+      }
+    }
+    return {map,start,door,eggs,choco};
+  }
+
+  function loadSave(){
+    try{
+      const s = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+      state.highest = s.highest || 1;
+      state.stars = s.stars || {};
+      state.best = s.best || {};
+      state.sound = s.sound !== false;
+    }catch(e){}
+    soundBtn.textContent = state.sound ? "🔊" : "🔇";
+  }
+  function save(){
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      highest: state.highest, stars: state.stars, best: state.best, sound: state.sound
+    }));
+  }
+
+  function resize(){
+    const wrap = canvas.parentElement;
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = Math.floor(wrap.clientWidth * dpr);
+    canvas.height = Math.floor(wrap.clientHeight * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    computeScale();
+  }
+
+  function computeScale(){
+    if(!state.cols || !state.rows) return;
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    state.tile = Math.floor(Math.min(w / state.cols, h / state.rows));
+    state.tile = Math.max(24, state.tile);
+    state.ox = (w - state.cols * state.tile) / 2;
+    state.oy = (h - state.rows * state.tile) / 2;
+  }
+
+  function showToast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(state.messageTimer);
+    state.messageTimer = setTimeout(()=>toastEl.classList.remove("show"), 1400);
+  }
+
+  function screenHTML(html){ screen.innerHTML = html; screen.style.display = "flex"; }
+  function hideScreen(){ screen.style.display = "none"; }
+
+  function showMenu(){
+    state.mode = "menu";
+    hud.classList.remove("show");
+    footerControls.classList.remove("show");
+    screenHTML(`
+      <div class="panel">
+        <h1>Baby Maze Adventure</h1>
+        <p class="sub">Two cute friends learn numbers by collecting sweets in order.</p>
+        <button class="bigBtn" id="playBtn">Play</button>
+        <button class="bigBtn ghost" id="levelsBtn">Level Select</button>
+        <button class="bigBtn ghost" id="resetBtn">Reset Progress</button>
+      </div>
+    `);
+    document.getElementById("playBtn").onclick = () => startLevel(Math.min(state.highest, 10) - 1);
+    document.getElementById("levelsBtn").onclick = showLevels;
+    document.getElementById("resetBtn").onclick = () => {
+      localStorage.removeItem(SAVE_KEY);
+      loadSave();
+      showToast("Progress reset");
+      showMenu();
+    };
+  }
+
+  function showLevels(){
+    state.mode = "levels";
+    let cards = "";
+    for(let i=1;i<=10;i++){
+      const locked = i > state.highest;
+      cards += `<button class="levelCard ${locked?"locked":""}" data-lv="${i}" ${locked?"disabled":""}>
+        <span>${i}</span><span class="stars">${"★".repeat(state.stars[i]||0)}</span>
+      </button>`;
+    }
+    screenHTML(`
+      <div class="panel">
+        <h2>Select Level</h2>
+        <div class="levels">${cards}</div>
+        <button class="bigBtn ghost" id="backBtn">Back</button>
+      </div>
+    `);
+    document.querySelectorAll(".levelCard:not(.locked)").forEach(btn => {
+      btn.onclick = () => startLevel(Number(btn.dataset.lv)-1);
+    });
+    document.getElementById("backBtn").onclick = showMenu;
+  }
+
+  function startLevel(i){
+    state.levelIndex = i;
+    const data = parseMap(baseMaps[i]);
+    state.map = data.map;
+    state.rows = data.map.length;
+    state.cols = data.map[0].length;
+    state.eggsTotal = data.eggs;
+    state.chocoTotal = data.choco;
+    state.routeOrder = buildRouteOrder(data.start, data.door);
+    state.currentStep = 0;
+    state.eggs = 0;
+    state.choco = 0;
+    state.hearts = 3;
+    state.doorOpen = false;
+    state.path = [];
+    state.target = null;
+    state.history = [];
+    state.particles = [];
+    state.basket.items = [];
+    state.teamHappy = false;
+    state.drag.active = false;
+    state.timeStart = performance.now();
+    state.elapsed = 0;
+    state.obstacles = buildObstacles(i);
+    computeScale();
+    const c = centerOf(data.start.x, data.start.y);
+    state.player.x = c.x;
+    state.player.y = c.y;
+    state.player.gx = data.start.x;
+    state.player.gy = data.start.y;
+    state.player.sx = data.start.x;
+    state.player.sy = data.start.y;
+    state.companion.x = c.x - state.tile*.35;
+    state.companion.y = c.y;
+    hud.classList.add("show");
+    footerControls.classList.add("show");
+    hideScreen();
+    state.mode = "playing";
+    updateHUD();
+    showToast("Tap anywhere and follow number 1!");
+  }
+
+
+  function buildRouteOrder(start, door){
+    const sweets = [];
+    for(let y=0;y<state.map.length;y++){
+      for(let x=0;x<state.map[y].length;x++){
+        const v = state.map[y][x];
+        if(v === TILE.EGG || v === TILE.CHOCO){
+          sweets.push({x, y, type:v});
+        }
+      }
+    }
+
+    // Learning mode:
+    // Create one simple numbered road by choosing the nearest reachable sweet each time.
+    const ordered = [];
+    let cur = {x:start.x, y:start.y};
+
+    while(sweets.length){
+      let bestIndex = 0;
+      let bestLen = Infinity;
+
+      for(let i=0;i<sweets.length;i++){
+        const p = findPathForMap(cur, sweets[i], state.map);
+        const len = p ? p.length : Infinity;
+        if(len < bestLen){
+          bestLen = len;
+          bestIndex = i;
+        }
+      }
+
+      const chosen = sweets.splice(bestIndex, 1)[0];
+      ordered.push(chosen);
+      cur = {x: chosen.x, y: chosen.y};
+    }
+
+    ordered.push({x:door.x, y:door.y, type:TILE.DOOR, door:true});
+    return ordered;
+  }
+
+  function findPathForMap(start, goal, map){
+    const rows = map.length;
+    const isOpen = (x,y) => {
+      return y >= 0 &&
+             y < rows &&
+             x >= 0 &&
+             x < map[y].length &&
+             map[y][x] !== TILE.WALL;
+    };
+
+    if(!isOpen(goal.x, goal.y)) return null;
+
+    const q = [start];
+    const key = p => p.x + "," + p.y;
+    const seen = new Set([key(start)]);
+    const prev = {};
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+
+    while(q.length){
+      const p = q.shift();
+
+      if(p.x === goal.x && p.y === goal.y){
+        const out = [];
+        let cur = key(p);
+
+        while(cur !== key(start)){
+          const [x,y] = cur.split(",").map(Number);
+          out.push({x,y});
+          cur = prev[cur];
+        }
+
+        return out.reverse();
+      }
+
+      for(const [dx,dy] of dirs){
+        const n = {x:p.x+dx, y:p.y+dy};
+        const nk = key(n);
+
+        if(!seen.has(nk) && isOpen(n.x,n.y)){
+          seen.add(nk);
+          prev[nk] = key(p);
+          q.push(n);
+        }
+      }
+    }
+
+    return null;
+  }
+
+  function nextObjective(){
+    return state.routeOrder[state.currentStep] || null;
+  }
+
+  function moveToNextObjective(){
+    const obj = nextObjective();
+    if(!obj) return;
+
+    if(obj.door && !state.doorOpen){
+      showToast("Collect all numbered sweets first!");
+      return;
+    }
+
+    setTarget(obj.x, obj.y, true);
+  }
+
+
+  function buildObstacles(level){
+    // Learning mode: no obstacles, no enemies, no damage.
+    return [];
+  }
+
+  function updateHUD(){
+    levelPill.textContent = "L" + (state.levelIndex + 1);
+    eggPill.textContent = `🥚 ${state.eggs}/${state.eggsTotal}`;
+    chocoPill.textContent = `🍫 ${state.choco}/${state.chocoTotal}`;
+    heartPill.textContent = "🎓 Learning";
+  }
+
+  function centerOf(x,y){ return { x: state.ox + x*state.tile + state.tile/2, y: state.oy + y*state.tile + state.tile/2 }; }
+  function gridOf(px,py){
+    return { x: Math.floor((px - state.ox)/state.tile), y: Math.floor((py - state.oy)/state.tile) };
+  }
+  function inBounds(x,y){ return y>=0 && y<state.rows && x>=0 && x<state.cols; }
+  function walkable(x,y){
+    if(!inBounds(x,y)) return false;
+    return state.map[y][x] !== TILE.WALL;
+  }
+
+  function findPath(start, goal){
+    if(!walkable(goal.x, goal.y)) return null;
+    const q = [start], key = p => p.x + "," + p.y;
+    const seen = new Set([key(start)]);
+    const prev = {};
+    const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+    while(q.length){
+      const p = q.shift();
+      if(p.x === goal.x && p.y === goal.y){
+        const out = [];
+        let cur = key(p);
+        while(cur !== key(start)){
+          const [x,y] = cur.split(",").map(Number);
+          out.push({x,y});
+          cur = prev[cur];
+        }
+        out.reverse();
+        return out;
+      }
+      for(const [dx,dy] of dirs){
+        const n = {x:p.x+dx, y:p.y+dy};
+        const nk = key(n);
+        if(!seen.has(nk) && walkable(n.x,n.y)){
+          seen.add(nk);
+          prev[nk] = key(p);
+          q.push(n);
+        }
+      }
+    }
+    return null;
+  }
+
+  function setTarget(gx,gy, force=false){
+    if(!inBounds(gx,gy)) return;
+    const tile = state.map[gy][gx];
+
+    // Easy touch mode:
+    // The player can tap anywhere. The team automatically goes to the next numbered sweet,
+    // then to the door after all sweets are collected.
+    const obj = nextObjective();
+    if(!force && obj){
+      if(tile === TILE.WALL || (gx !== obj.x || gy !== obj.y)){
+        if(obj.door){
+          showToast("Tap anywhere to go to the door!");
+        }else{
+          showToast("Next sweet is number " + (state.currentStep + 1));
+        }
+        return moveToNextObjective();
+      }
+    }
+
+    if(tile === TILE.WALL){ showToast("Blocked"); return; }
+    if(tile === TILE.DOOR && !state.doorOpen){
+      showToast("Collect all numbered sweets first!");
+      return moveToNextObjective();
+    }
+    const path = findPath({x:state.player.gx,y:state.player.gy}, {x:gx,y:gy});
+    if(!path || !path.length){ showToast(path ? "Already here" : "Path blocked"); return; }
+    state.path = path;
+    state.target = {x:gx,y:gy};
+  }
+
+  function canvasPoint(e){
+    const r = canvas.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return {x:t.clientX-r.left, y:t.clientY-r.top};
+  }
+
+  canvas.addEventListener("pointerdown", e => {
+    if(state.mode !== "playing") return;
+    e.preventDefault();
+    const p = canvasPoint(e);
+    const g = gridOf(p.x,p.y);
+    setTarget(g.x,g.y);
+  }, {passive:false});
+
+  window.addEventListener("keydown", e => {
+    if(state.mode !== "playing") return;
+    const dirs = {ArrowUp:[0,-1],w:[0,-1],W:[0,-1],ArrowDown:[0,1],s:[0,1],S:[0,1],ArrowLeft:[-1,0],a:[-1,0],A:[-1,0],ArrowRight:[1,0],d:[1,0],D:[1,0]};
+    if(dirs[e.key]){
+      const [dx,dy] = dirs[e.key];
+      setTarget(state.player.gx+dx, state.player.gy+dy);
+    }
+  });
+
+  document.querySelectorAll("[data-dir]").forEach(btn=>{
+    btn.addEventListener("click",()=>{
+      const d = btn.dataset.dir;
+      const m = {up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[d];
+      setTarget(state.player.gx+m[0], state.player.gy+m[1]);
+    });
+  });
+
+  pauseBtn.onclick = () => {
+    if(state.mode === "playing") showPause();
+  };
+  restartBtn.onclick = () => startLevel(state.levelIndex);
+  soundBtn.onclick = () => {
+    state.sound = !state.sound;
+    soundBtn.textContent = state.sound ? "🔊" : "🔇";
+    save();
+  };
+
+  function showPause(){
+    state.mode = "paused";
+    screenHTML(`
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="bigBtn" id="resumeBtn">Resume</button>
+        <button class="bigBtn ghost" id="replayBtn">Restart Level</button>
+        <button class="bigBtn ghost" id="menuBtn">Menu</button>
+      </div>
+    `);
+    document.getElementById("resumeBtn").onclick = () => { hideScreen(); state.mode="playing"; state.timeStart = performance.now() - state.elapsed; };
+    document.getElementById("replayBtn").onclick = () => startLevel(state.levelIndex);
+    document.getElementById("menuBtn").onclick = showMenu;
+  }
+
+  function beep(freq=600, dur=.07){
+    if(!state.sound) return;
+    try{
+      const ac = new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator();
+      const g = ac.createGain();
+      o.frequency.value = freq;
+      g.gain.value = .045;
+      o.connect(g); g.connect(ac.destination);
+      o.start();
+      g.gain.exponentialRampToValueAtTime(.0001, ac.currentTime + dur);
+      o.stop(ac.currentTime + dur);
+    }catch(e){}
+  }
+
+  function update(dt, now){
+    if(state.mode !== "playing") return;
+    state.elapsed = now - state.timeStart;
+
+    updateObstacles(dt, now);
+    movePlayer(dt);
+    updateCompanion();
+    updateBasket();
+    checkObstacleHit(now);
+    updateParticles(dt);
+  }
+
+  function movePlayer(dt){
+    const speed = state.tile * 5.2;
+    if(state.path.length){
+      const next = state.path[0];
+      const c = centerOf(next.x,next.y);
+      const dx = c.x - state.player.x, dy = c.y - state.player.y;
+      const dist = Math.hypot(dx,dy);
+      if(dist < 2.5){
+        state.player.x = c.x; state.player.y = c.y;
+        state.player.gx = next.x; state.player.gy = next.y;
+        state.path.shift();
+        handleTileArrival(next.x,next.y);
+        if(!state.path.length) state.target = null;
+      } else {
+        const step = Math.min(dist, speed * dt);
+        state.player.x += dx/dist * step;
+        state.player.y += dy/dist * step;
+        state.player.dir = dx >= 0 ? 1 : -1;
+      }
+    }
+    state.history.unshift({x:state.player.x,y:state.player.y,gx:state.player.gx,gy:state.player.gy});
+    state.history = state.history.slice(0, 28);
+  }
+
+  function handleTileArrival(x,y){
+    const tile = state.map[y][x];
+    if(tile === TILE.EGG){
+      state.map[y][x] = TILE.PATH;
+      state.eggs++;
+      state.currentStep++;
+      state.basket.items.push("egg");
+      state.basket.pop = 1;
+      sparkle(centerOf(x,y).x, centerOf(x,y).y, "#ffb6d5");
+      beep(760,.07);
+      updateHUD();
+      maybeOpenDoor();
+    } else if(tile === TILE.CHOCO){
+      state.map[y][x] = TILE.PATH;
+      state.choco++;
+      state.currentStep++;
+      state.basket.items.push("choco");
+      state.basket.pop = 1;
+      sparkle(centerOf(x,y).x, centerOf(x,y).y, "#8b4a2a");
+      beep(420,.07);
+      updateHUD();
+      maybeOpenDoor();
+    } else if(tile === TILE.DOOR && state.doorOpen){
+      state.currentStep++;
+      completeLevel();
+    }
+  }
+
+  function maybeOpenDoor(){
+    if(!state.doorOpen && state.eggs >= state.eggsTotal && state.choco >= state.chocoTotal){
+      state.doorOpen = true;
+      state.teamHappy = true;
+      showToast("Door opened! Tap anywhere to finish!");
+      beep(900,.18);
+    }
+  }
+
+  function completeLevel(){
+    state.mode = "complete";
+    beep(1000,.16);
+    const seconds = Math.round(state.elapsed/1000);
+    let stars = 2;
+    if(seconds < 90 + state.levelIndex*15) stars++;
+    const lv = state.levelIndex + 1;
+    state.stars[lv] = Math.max(state.stars[lv] || 0, stars);
+    state.best[lv] = Math.min(state.best[lv] || 999999, seconds);
+    state.highest = Math.max(state.highest, Math.min(10, lv + 1));
+    save();
+    const final = lv === 10;
+    screenHTML(`
+      <div class="panel">
+        <h2>${final ? "Congratulations!" : "Level Complete!"}</h2>
+        <p class="sub">${final ? "The basket is full of sweets!" : `You finished level ${lv}.`}</p>
+        <div style="font-size:34px;color:#ffb22e;margin:8px">${"★".repeat(stars)}${"☆".repeat(3-stars)}</div>
+        <p class="sub">Time: ${seconds}s</p>
+        ${final ? `<button class="bigBtn" id="againBtn">Replay Game</button>` : `<button class="bigBtn" id="nextBtn">Next Level</button>`}
+        <button class="bigBtn ghost" id="replayBtn">Replay</button>
+        <button class="bigBtn ghost" id="levelBtn">Level Select</button>
+      </div>
+    `);
+    const n = document.getElementById("nextBtn");
+    if(n) n.onclick = () => startLevel(state.levelIndex + 1);
+    const a = document.getElementById("againBtn");
+    if(a) a.onclick = () => startLevel(0);
+    document.getElementById("replayBtn").onclick = () => startLevel(state.levelIndex);
+    document.getElementById("levelBtn").onclick = showLevels;
+  }
+
+  function updateCompanion(){
+    const delay = Math.min(14, Math.max(5, Math.floor(state.tile/4)));
+    const h = state.history[delay] || state.history[state.history.length-1] || {x:state.player.x - state.tile*.35, y:state.player.y};
+    const narrow = isNarrow(state.player.gx, state.player.gy);
+    const side = narrow ? 0 : -state.tile*.34 * state.player.dir;
+    const targetX = h.x + side;
+    const targetY = h.y + (narrow ? state.tile*.18 : state.tile*.12);
+    state.companion.x += (targetX - state.companion.x) * .18;
+    state.companion.y += (targetY - state.companion.y) * .18;
+  }
+
+  function isNarrow(x,y){
+    const horizontal = walkable(x-1,y) && walkable(x+1,y);
+    const vertical = walkable(x,y-1) && walkable(x,y+1);
+    return !(horizontal && vertical);
+  }
+
+  function updateBasket(){
+    state.basket.pop *= .9;
+  }
+
+  function updateObstacles(dt, now){
+    // Learning mode: obstacles disabled.
+  }
+
+  function checkObstacleHit(now){
+    // Learning mode: no obstacle hit checks.
+  }
+
+  function resetTeamPosition(){
+    const c = centerOf(state.player.sx, state.player.sy);
+    state.player.x = c.x; state.player.y = c.y;
+    state.player.gx = state.player.sx; state.player.gy = state.player.sy;
+    state.companion.x = c.x - state.tile*.35; state.companion.y = c.y;
+    state.path = []; state.history = [];
+  }
+
+  function gameOver(){
+    state.mode = "gameover";
+    screenHTML(`
+      <div class="panel">
+        <h2>Try Again</h2>
+        <p class="sub">The basket team needs another chance.</p>
+        <button class="bigBtn" id="retryBtn">Replay Level</button>
+        <button class="bigBtn ghost" id="menuBtn">Menu</button>
+      </div>
+    `);
+    document.getElementById("retryBtn").onclick = () => startLevel(state.levelIndex);
+    document.getElementById("menuBtn").onclick = showMenu;
+  }
+
+  function sparkle(x,y,color){
+    for(let i=0;i<16;i++){
+      state.particles.push({
+        x,y,
+        vx:(Math.random()-.5)*state.tile*3,
+        vy:(Math.random()-.8)*state.tile*3,
+        life:.65,
+        color,
+        r:2+Math.random()*3
+      });
+    }
+  }
+
+  function updateParticles(dt){
+    for(const p of state.particles){
+      p.life -= dt;
+      p.x += p.vx*dt;
+      p.y += p.vy*dt;
+      p.vy += state.tile*4*dt;
+    }
+    state.particles = state.particles.filter(p=>p.life>0);
+  }
+
+  function draw(now){
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0,0,w,h);
+    drawBackground(w,h);
+    if(state.map.length) {
+      drawMaze(now);
+      drawTargetGlow(now);
+      drawObstacles(now);
+      drawTeam(now);
+      drawParticles();
+    }
+  }
+
+  function drawBackground(w,h){
+    const g = ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,"#fff1f7");
+    g.addColorStop(.55,"#fff8dd");
+    g.addColorStop(1,"#ede5ff");
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,w,h);
+  }
+
+  function rr(x,y,w,h,r){
+    const radius = Math.min(r,w/2,h/2);
+    ctx.beginPath();
+    ctx.moveTo(x+radius,y);
+    ctx.arcTo(x+w,y,x+w,y+h,radius);
+    ctx.arcTo(x+w,y+h,x,y+h,radius);
+    ctx.arcTo(x,y+h,x,y,radius);
+    ctx.arcTo(x,y,x+w,y,radius);
+    ctx.closePath();
+  }
+
+  function drawMaze(now){
+    const t = state.tile;
+    for(let y=0;y<state.rows;y++){
+      for(let x=0;x<state.cols;x++){
+        const px = state.ox + x*t, py = state.oy + y*t;
+        const v = state.map[y][x];
+        rr(px+1,py+1,t-2,t-2, t*.18);
+        ctx.fillStyle = v === TILE.WALL ? "#d9b18d" : "#fff7df";
+        ctx.fill();
+        if(v === TILE.WALL){
+          ctx.fillStyle = "rgba(255,255,255,.25)";
+          rr(px+4,py+4,t-8,t*.25,t*.13); ctx.fill();
+        }
+        if(v === TILE.EGG) drawEgg(px+t/2, py+t/2, t*.36, now);
+        if(v === TILE.CHOCO) drawChocolate(px+t/2, py+t/2, t*.34, now);
+        drawStepNumber(x, y, px+t/2, py+t/2, t);
+        if(v === TILE.DOOR) drawDoor(px+t/2, py+t/2, t*.74);
+      }
+    }
+  }
+
+
+  function drawStepNumber(gx,gy,x,y,t){
+    const idx = state.routeOrder.findIndex((p, i) => i >= state.currentStep && p.x === gx && p.y === gy && !p.door);
+    if(idx === -1) return;
+    const isNext = idx === state.currentStep;
+    ctx.save();
+    ctx.fillStyle = isNext ? "#ff4f9a" : "rgba(122,56,82,.72)";
+    ctx.beginPath();
+    ctx.arc(x + t*.28, y - t*.28, t*.18, 0, Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.font = `900 ${Math.max(11,t*.24)}px system-ui`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(String(idx + 1), x + t*.28, y - t*.285);
+    if(isNext){
+      ctx.strokeStyle = "rgba(255,79,154,.35)";
+      ctx.lineWidth = t*.07;
+      ctx.beginPath();
+      ctx.arc(x, y, t*.48 + Math.sin(performance.now()*.008)*t*.04, 0, Math.PI*2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+
+  function drawEgg(x,y,r,now){
+    const bob = Math.sin(now*.005 + x)*2;
+    ctx.save(); ctx.translate(x,y+bob);
+    const grad = ctx.createLinearGradient(-r,-r,r,r);
+    grad.addColorStop(0,"#fff9e9"); grad.addColorStop(.5,"#ffd4e5"); grad.addColorStop(1,"#b995ff");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.ellipse(0,0,r*.75,r,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.7)";
+    ctx.beginPath(); ctx.ellipse(-r*.2,-r*.35,r*.18,r*.28,-.4,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#ff8fbc"; ctx.lineWidth = Math.max(2,r*.12);
+    ctx.beginPath(); ctx.moveTo(-r*.45,0); ctx.quadraticCurveTo(0,r*.22,r*.45,0); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawChocolate(x,y,r,now){
+    const bob = Math.sin(now*.006 + y)*2;
+    ctx.save(); ctx.translate(x,y+bob); ctx.rotate(.12);
+    ctx.fillStyle = "#7a4326"; rr(-r,-r*.65,r*2,r*1.3,r*.22); ctx.fill();
+    ctx.fillStyle = "#9a5a34";
+    for(let i=-1;i<=1;i++){ rr(i*r*.45-r*.16,-r*.45,r*.32,r*.38,4); ctx.fill(); rr(i*r*.45-r*.16,r*.05,r*.32,r*.38,4); ctx.fill(); }
+    ctx.strokeStyle = "#fff0c9"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(-r*.92,-r*.05); ctx.lineTo(r*.92,-r*.05); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDoor(x,y,s){
+    ctx.save(); ctx.translate(x,y);
+    const open = state.doorOpen;
+    ctx.fillStyle = open ? "#ffc65b" : "#c98a5a";
+    rr(-s*.32,-s*.48,s*.64,s*.9,s*.14); ctx.fill();
+    ctx.fillStyle = open ? "rgba(255,255,255,.35)" : "rgba(80,40,20,.14)";
+    rr(-s*.22,-s*.34,s*.44,s*.25,s*.08); ctx.fill();
+    ctx.fillStyle = open ? "#fff0a6" : "#7a4a28";
+    ctx.beginPath(); ctx.arc(s*.18,0,s*.045,0,Math.PI*2); ctx.fill();
+    if(!open){
+      ctx.fillStyle="#fff2c7";
+      ctx.font = `${s*.28}px sans-serif`;
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText("🔒",0,s*.22);
+    }
+    ctx.restore();
+  }
+
+  function drawTargetGlow(now){
+    const obj = state.target || nextObjective();
+    if(!obj) return;
+    const c = centerOf(obj.x,obj.y);
+    const r = state.tile*(.43 + Math.sin(now*.008)*.04);
+    ctx.strokeStyle = obj.door ? "rgba(255,198,91,.95)" : "rgba(255,143,188,.85)";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(c.x,c.y,r,0,Math.PI*2); ctx.stroke();
+
+    if(obj.door && state.doorOpen){
+      ctx.fillStyle = "rgba(255,255,255,.85)";
+      ctx.font = `900 ${Math.max(12,state.tile*.22)}px system-ui`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("GO", c.x, c.y - state.tile*.52);
+    }
+  }
+
+  function drawObstacles(now){
+    // Learning mode: no obstacles to draw.
+  }
+
+  // TEAM CHARACTER DRAWING SECTION
+  function drawTeam(now){
+    const moving = state.path.length > 0;
+    const alpha = performance.now() < state.invincibleUntil ? .55 + Math.sin(now*.04)*.25 : 1;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    const bob = Math.sin(now*.012) * (moving ? state.tile*.035 : state.tile*.018);
+    drawToddlerCompanion(state.companion.x, state.companion.y + bob, state.tile, moving, now);
+    drawBasket(now, moving);
+    drawBabyGirl(state.player.x, state.player.y + bob, state.tile, moving, now);
+
+    ctx.restore();
+  }
+
+  // BABY GIRL DRAWING FUNCTION
+  function drawBabyGirl(x,y,t,moving,now){
+    const s = t*.78;
+    const step = moving ? Math.sin(now*.018)*s*.08 : 0;
+    ctx.save(); ctx.translate(x,y); ctx.scale(state.player.dir,1);
+
+    // shadow
+    ctx.fillStyle="rgba(80,40,60,.15)";
+    ctx.beginPath(); ctx.ellipse(0,s*.42,s*.35,s*.09,0,0,Math.PI*2); ctx.fill();
+
+    // legs and shoes
+    ctx.strokeStyle="#8a5536"; ctx.lineWidth=s*.13; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(-s*.11,s*.15); ctx.lineTo(-s*.18+step,s*.38); ctx.moveTo(s*.11,s*.15); ctx.lineTo(s*.18-step,s*.38); ctx.stroke();
+    ctx.fillStyle="#fff3dc";
+    ctx.beginPath(); ctx.ellipse(-s*.2+step,s*.43,s*.14,s*.07,0,0,Math.PI*2); ctx.ellipse(s*.2-step,s*.43,s*.14,s*.07,0,0,Math.PI*2); ctx.fill();
+
+    // pants
+    ctx.fillStyle="#8b5b3c";
+    rr(-s*.25,-s*.02,s*.5,s*.28,s*.09); ctx.fill();
+
+    // sweatshirt
+    const grad = ctx.createLinearGradient(0,-s*.35,0,s*.15);
+    grad.addColorStop(0,"#fff1d5"); grad.addColorStop(1,"#e8cda5");
+    ctx.fillStyle=grad;
+    rr(-s*.34,-s*.36,s*.68,s*.46,s*.16); ctx.fill();
+    ctx.fillStyle="#d19c69"; rr(s*.06,-s*.22,s*.18,s*.08,s*.03); ctx.fill();
+
+    // arms
+    ctx.strokeStyle="#e9b994"; ctx.lineWidth=s*.12;
+    ctx.beginPath(); ctx.moveTo(-s*.29,-s*.22); ctx.lineTo(-s*.42,-s*.02-step*.25); ctx.moveTo(s*.29,-s*.22); ctx.lineTo(s*.42,-s*.02+step*.25); ctx.stroke();
+
+    // hair curls behind face
+    const curls = [
+      [-.28,-.68,.18],[-.12,-.78,.19],[.08,-.78,.19],[.25,-.68,.18],
+      [-.36,-.52,.17],[.36,-.52,.17],[-.28,-.38,.15],[.28,-.38,.15],
+      [-.05,-.58,.22],[.14,-.55,.2]
+    ];
+    ctx.fillStyle="#5b3425";
+    for(const c of curls){ ctx.beginPath(); ctx.arc(c[0]*s,c[1]*s,c[2]*s,0,Math.PI*2); ctx.fill(); }
+
+    // face
+    const skin = ctx.createRadialGradient(-s*.1,-s*.54,s*.05,0,-s*.52,s*.38);
+    skin.addColorStop(0,"#ffd7bb"); skin.addColorStop(1,"#eaa982");
+    ctx.fillStyle=skin;
+    ctx.beginPath(); ctx.ellipse(0,-s*.52,s*.3,s*.34,0,0,Math.PI*2); ctx.fill();
+
+    // bangs
+    ctx.fillStyle="#6b3f2c";
+    ctx.beginPath(); ctx.arc(-s*.1,-s*.73,s*.18,0,Math.PI*2); ctx.arc(s*.1,-s*.72,s*.17,0,Math.PI*2); ctx.fill();
+
+    // eyes
+    ctx.fillStyle="#34242a";
+    ctx.beginPath(); ctx.arc(-s*.1,-s*.54,s*.035,0,Math.PI*2); ctx.arc(s*.1,-s*.54,s*.035,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle="#fff"; ctx.beginPath(); ctx.arc(-s*.112,-s*.555,s*.012,0,Math.PI*2); ctx.arc(s*.088,-s*.555,s*.012,0,Math.PI*2); ctx.fill();
+
+    // cheeks and smile
+    ctx.fillStyle="rgba(255,120,150,.28)";
+    ctx.beginPath(); ctx.arc(-s*.17,-s*.45,s*.045,0,Math.PI*2); ctx.arc(s*.17,-s*.45,s*.045,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#7c3d42"; ctx.lineWidth=2; ctx.beginPath();
+    ctx.arc(0,-s*.45,state.teamHappy?s*.1:s*.07,0,Math.PI); ctx.stroke();
+
+    ctx.restore();
+  }
+
+  // TODDLER COMPANION DRAWING FUNCTION
+  function drawToddlerCompanion(x,y,t,moving,now){
+    const s = t*.66;
+    const step = moving ? Math.sin(now*.018+1.2)*s*.07 : 0;
+    ctx.save(); ctx.translate(x,y);
+
+    ctx.fillStyle="rgba(80,40,60,.13)";
+    ctx.beginPath(); ctx.ellipse(0,s*.42,s*.32,s*.08,0,0,Math.PI*2); ctx.fill();
+
+    ctx.strokeStyle="#5f6fa9"; ctx.lineWidth=s*.12; ctx.lineCap="round";
+    ctx.beginPath(); ctx.moveTo(-s*.1,s*.12); ctx.lineTo(-s*.15+step,s*.35); ctx.moveTo(s*.1,s*.12); ctx.lineTo(s*.15-step,s*.35); ctx.stroke();
+    ctx.fillStyle="#fff3dc";
+    ctx.beginPath(); ctx.ellipse(-s*.17+step,s*.39,s*.12,s*.06,0,0,Math.PI*2); ctx.ellipse(s*.17-step,s*.39,s*.12,s*.06,0,0,Math.PI*2); ctx.fill();
+
+    ctx.fillStyle="#89a7ff";
+    rr(-s*.32,-s*.34,s*.64,s*.46,s*.16); ctx.fill();
+    ctx.fillStyle="#fff";
+    ctx.beginPath(); ctx.arc(0,-s*.18,s*.05,0,Math.PI*2); ctx.fill();
+
+    ctx.strokeStyle="#d79f80"; ctx.lineWidth=s*.1;
+    ctx.beginPath(); ctx.moveTo(-s*.28,-s*.2); ctx.lineTo(-s*.4,-s*.02); ctx.moveTo(s*.28,-s*.2); ctx.lineTo(s*.4,-s*.02); ctx.stroke();
+
+    ctx.fillStyle="#4c2d22";
+    ctx.beginPath(); ctx.arc(0,-s*.68,s*.24,0,Math.PI*2); ctx.arc(-s*.17,-s*.58,s*.13,0,Math.PI*2); ctx.arc(s*.17,-s*.58,s*.13,0,Math.PI*2); ctx.fill();
+
+    const skin = ctx.createRadialGradient(-s*.08,-s*.54,s*.04,0,-s*.52,s*.32);
+    skin.addColorStop(0,"#ffd6b6"); skin.addColorStop(1,"#df9b78");
+    ctx.fillStyle=skin;
+    ctx.beginPath(); ctx.ellipse(0,-s*.52,s*.28,s*.31,0,0,Math.PI*2); ctx.fill();
+
+    ctx.fillStyle="#34242a";
+    ctx.beginPath(); ctx.arc(-s*.09,-s*.53,s*.03,0,Math.PI*2); ctx.arc(s*.09,-s*.53,s*.03,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle="#7c3d42"; ctx.lineWidth=2; ctx.beginPath();
+    ctx.arc(0,-s*.44,state.teamHappy?s*.085:s*.06,0,Math.PI); ctx.stroke();
+    ctx.restore();
+  }
+
+  // BASKET DRAWING FUNCTION
+  function drawBasket(now,moving){
+    const bx = (state.player.x + state.companion.x)/2;
+    const by = (state.player.y + state.companion.y)/2 + state.tile*.2 + Math.sin(now*.015)*(moving?2:1);
+    const s = state.tile*.52 * (1 + state.basket.pop*.08);
+    ctx.save(); ctx.translate(bx,by);
+
+    ctx.strokeStyle="#9b6538"; ctx.lineWidth=s*.08;
+    ctx.beginPath(); ctx.arc(0,-s*.08,s*.38,Math.PI,0); ctx.stroke();
+
+    const grad = ctx.createLinearGradient(0,-s*.1,0,s*.35);
+    grad.addColorStop(0,"#d69754"); grad.addColorStop(1,"#8d562b");
+    ctx.fillStyle=grad;
+    rr(-s*.45,-s*.12,s*.9,s*.48,s*.16); ctx.fill();
+
+    ctx.strokeStyle="rgba(255,239,196,.45)"; ctx.lineWidth=1.5;
+    for(let i=-2;i<=2;i++){
+      ctx.beginPath(); ctx.moveTo(i*s*.16,-s*.09); ctx.lineTo(i*s*.1,s*.32); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(-s*.38,s*.08); ctx.lineTo(s*.38,s*.08); ctx.moveTo(-s*.34,s*.22); ctx.lineTo(s*.34,s*.22); ctx.stroke();
+
+    const items = state.basket.items.slice(-8);
+    items.forEach((it,i)=>{
+      const ix = -s*.28 + (i%4)*s*.18;
+      const iy = -s*.15 - Math.floor(i/4)*s*.1;
+      if(it==="egg"){
+        ctx.fillStyle = i%2 ? "#ffb6d5" : "#fff4c7";
+        ctx.beginPath(); ctx.ellipse(ix,iy,s*.07,s*.1,0,0,Math.PI*2); ctx.fill();
+      }else{
+        ctx.fillStyle = "#6b3b22";
+        rr(ix-s*.055,iy-s*.045,s*.11,s*.09,2); ctx.fill();
+      }
+    });
+    ctx.restore();
+  }
+
+  // BASKET COLLECTION ANIMATION
+  function drawParticles(){
+    for(const p of state.particles){
+      ctx.globalAlpha = Math.max(0,p.life/.65);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  let last = performance.now();
+  function loop(now){
+    const dt = Math.min(.05, (now-last)/1000);
+    last = now;
+    update(dt, now);
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+
+  window.addEventListener("resize", resize);
+  loadSave();
+  resize();
+  showMenu();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
